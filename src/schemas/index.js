@@ -22,6 +22,28 @@ const itemPdfSchema = z.object({
   subtotal: z.string(),
 });
 
+// V0.19.0 #445 (RN-NOVA-45, DT-NOVA-11): página 2 "Condições de pagamento" do orçamento de Venda.
+// Dois modos escolhidos pelo backend conforme o status; tudo já chega formatado. Ausente/nulo =
+// sem página 2 (ex.: Descritivo). Limites: no máximo 50 formas (cadastro da empresa) e textos curtos,
+// para a página nunca estourar (PDF-005).
+const texto = (max) => z.string().max(max);
+const condicoesSchema = z.discriminatedUnion('modo', [
+  z.object({
+    modo: z.literal('ANTES_APROVACAO'),
+    formasAceitas: z.array(texto(100)).max(50),
+    aviso: texto(300),
+  }),
+  z.object({
+    modo: z.literal('APROVADO'),
+    forma: texto(100),
+    sinal: texto(100),
+    sinalAte: texto(30).nullable().optional(),
+    saldo: texto(100).nullable().optional(),
+    vencimentoSaldo: texto(30).nullable().optional(),
+    recebido: texto(100),
+  }),
+]);
+
 const documentoOrcamentoSchema = z.object({
   numeroFormatado: z.string(),
   status: z.string(),
@@ -55,6 +77,8 @@ const documentoOrcamentoSchema = z.object({
   percentualSinal: z.string().nullable().optional(),
   // V0.18.0 #1105: data limite do sinal (dd/mm/aaaa), já formatada pelo backend
   sinalAte: z.string().nullable().optional(),
+  // V0.19.0 #445: página 2 de condições (ver condicoesSchema)
+  condicoes: condicoesSchema.nullable().optional(),
 });
 
 const orcamentoSchema = z.object({
@@ -166,6 +190,53 @@ const reciboPagamentoSchema = z.object({
   documento: documentoReciboPagamentoSchema,
 });
 
+// V0.19.0 #1170 (RN-NOVA-33) — recibo da venda do Caixa. Valores já formatados pelo backend.
+const pagamentoCaixaPdfSchema = z.object({
+  metodo: z.string(),
+  valor: z.string(),
+});
+
+const documentoReciboCaixaSchema = z.object({
+  numeroFormatado: z.string(),
+  dataVenda: z.string(),
+  nomeCliente: z.string().nullable(),
+  telefoneCliente: z.string().nullable().optional(),
+  itens: z.array(itemPdfSchema),
+  subtotal: z.string(),
+  desconto: z.string().nullable(),
+  total: z.string(),
+  pagamentos: z.array(pagamentoCaixaPdfSchema),
+  troco: z.string().nullable(),
+});
+
+const reciboCaixaSchema = z.object({
+  empresa: empresaSchema,
+  documento: documentoReciboCaixaSchema,
+});
+
+// V0.19.0 #382 (RN-NOVA-44, DT-NOVA-10) — orçamento Descritivo (cardápio). Sem total, desconto, sinal nem
+// forma de pagamento; de 1 a 100 opções com o preço de referência já formatado pelo backend.
+const opcaoDescritivoPdfSchema = z.object({
+  nome: z.string(),
+  quantidadeUnidade: z.string().nullable(),
+  precoReferencia: z.string(),
+});
+
+const documentoOrcamentoDescritivoSchema = z.object({
+  numeroFormatado: z.string(),
+  titulo: z.string(),
+  nomeCliente: z.string().nullable(),
+  telefoneCliente: z.string().nullable().optional(),
+  dataEmissao: z.string(),
+  observacoes: z.string().nullable(),
+  opcoes: z.array(opcaoDescritivoPdfSchema).min(1).max(100),
+});
+
+const orcamentoDescritivoSchema = z.object({
+  empresa: empresaSchema,
+  documento: documentoOrcamentoDescritivoSchema,
+});
+
 // OpenProject #519 (RN-NOVA-8) — catálogo não tem cliente/valores/datas de pedido, é uma listagem
 // de itens (foto + nome + descrição) para a artesã enviar pra cliente final. Schema deliberadamente
 // mais enxuto que os demais — sem herdar campos que não se aplicam a este tipo de documento.
@@ -261,6 +332,8 @@ module.exports = {
   pdfMultaSchema,
   reciboEstornoSchema,
   reciboPagamentoSchema,
+  reciboCaixaSchema,
+  orcamentoDescritivoSchema,
   catalogoSchema,
   compraSchema,
   listaComprasSchema,
