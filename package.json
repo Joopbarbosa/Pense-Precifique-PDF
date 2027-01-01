@@ -21,7 +21,7 @@
     "zod": "^4.6.7"
   },
   "overrides": {
-    "basic-ftp": "6.2.1",
+    "basic-ftp": "6.2.4",
     "proxy-addr": "2.0.8",
     "nodemon": {
       "minimatch": "^11.0.1"
